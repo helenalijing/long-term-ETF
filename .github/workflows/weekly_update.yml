@@ -1,0 +1,44 @@
+name: Weekly ETF Backtest Data Update
+
+on:
+  # 每周六 UTC 02:00（北京时间/新加坡时间上午 10:00，美股周五收盘后）自动执行
+  schedule:
+    - cron: '0 2 * * 6'
+  # 支持在 GitHub Actions 页面一键手动触发
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-etf-data:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. 检出仓库代码
+        uses: actions/checkout@v4
+
+      - name: 2. 配置 Python 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 3. 安装数据抓取依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install yfinance pandas numpy
+
+      - name: 4. 抓取最新周线并生成 weekly_data.json
+        run: python update_weekly_data.py
+
+      - name: 5. 自动提交并推送到仓库（触发 GitHub Pages 更新）
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add weekly_data.json
+          if git diff --staged --quiet; then
+            echo "本周数据无变化，跳过提交。"
+          else
+            git commit -m "chore: weekly ETF data update ($(date +'%Y-%m-%d'))"
+            git push
+          fi
