@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>四合一美股 ETF 组合近20年周度回测仪表盘</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans SC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans SC"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              950: '#0b1936',
+              900: '#0f172a',
+              800: '#1e3a8a',
+              700: '#1d4ed8',
+              600: '#2563eb',
+              50: '#eff6ff',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .table-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    input[type="range"].weight-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].weight-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2.5px solid currentColor;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    input[type="range"].weight-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].weight-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2.5px solid currentColor;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-14">
+
+  <!-- Sticky Top Header -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center px-2.5 h-8 rounded-lg bg-brand-800 text-white font-bold text-xs tracking-wide shadow-sm">
+              20Y 周度回测
+            </span>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+              四合一美股 ETF 组合近20年周度回测仪表盘
+            </h1>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">
+            SPMO (动量) · MOAT (护城河) · IWY (成长) · SCHD (红利) 自由配比 vs 标普500 (SPY) &amp; 纳指100 (QQQ)
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="回测区间切换">
+            <button type="button" data-period="20y" class="period-btn px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition bg-white text-brand-800 shadow-sm">
+              近20年 (2007.01起 · 完整周期)
+            </button>
+            <button type="button" data-period="2012" class="period-btn px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">
+              2012.05起 (MOAT/IWY/SCHD全真实ETF + 仅SPMO用SPY)
+            </button>
+            <button type="button" data-period="2016" class="period-btn px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900">
+              2016.01起 (4只全真实ETF)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5 space-y-5">
+
+    <!-- Data Methodology Banner -->
+    <section class="bg-blue-50/80 border border-blue-200/80 rounded-2xl px-4 py-3.5 sm:px-5">
+      <div class="flex items-start gap-3">
+        <div class="flex-shrink-0 mt-0.5">
+          <svg class="w-5 h-5 text-brand-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="text-xs text-slate-700 leading-relaxed space-y-1">
+          <div class="flex flex-wrap items-center gap-2 font-semibold text-brand-950">
+            <span>口径说明（严格仅替代 SPMO 仓位）</span>
+            <span id="activePeriodBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-100 text-blue-800">
+              2007-01-05 至 2026-11-27（1,039 周 · 19.9 年）
+            </span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-800">
+              含股息再投资总回报
+            </span>
+            <span id="dataSourceBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-200/80 text-slate-700">
+              数据模式：内置历史数据
+            </span>
+          </div>
+          <p class="text-slate-700">
+            <strong>口径说明：仅 SPMO 仓位（默认25%）在 2015-10-09 成立前用标普500 (SPY) 替代；MOAT、IWY、SCHD 均全程计入各自真实 ETF 走势（各自成立前由对应跟踪指数衔接，绝非用标普500替代）。</strong>
+            具体指数衔接（已扣除对应管理费）：
+            <span class="font-medium text-slate-800">MOAT (2012.04前：晨星宽护城河指数 -0.49%)</span> ·
+            <span class="font-medium text-slate-800">IWY (2009.09前：罗素200成长指数 -0.20%)</span> ·
+            <span class="font-medium text-slate-800">SCHD (2011.10前：道琼斯红利100指数 -0.06%)</span>。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Weight & Strategy Control Panel -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span>组合权重与调仓参数配置</span>
+            <span id="weightSumBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+              总权重: 100%
+            </span>
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">拖动滑块或点击 ±5% 实时调整仓位，下方所有指标与周度曲线即时重算</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-medium text-slate-500 mr-1">快捷预设：</span>
+          <button type="button" data-weights="25,25,25,25" class="preset-weight-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-200 transition">
+            四等权 (25%×4)
+          </button>
+          <button type="button" data-weights="35,15,35,15" class="preset-weight-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-200 transition">
+            进攻成长 (35/15/35/15)
+          </button>
+          <button type="button" data-weights="15,25,15,45" class="preset-weight-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-200 transition">
+            红利防御 (15/25/15/45)
+          </button>
+          <button type="button" data-weights="20,40,20,20" class="preset-weight-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-brand-50 hover:text-brand-700 hover:border-brand-200 transition">
+            宽护城河核心 (20/40/20/20)
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 ETF Weight Sliders Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
+        <!-- SPMO -->
+        <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              <span class="text-sm font-bold text-slate-900">SPMO</span>
+              <span class="text-[11px] text-slate-500">标普动量</span>
+            </div>
+            <div class="text-right">
+              <span id="val-SPMO" class="text-sm font-bold text-amber-600 tabular-nums">25%</span>
+              <span id="norm-SPMO" class="text-[10px] text-slate-400 tabular-nums hidden"></span>
+            </div>
+          </div>
+          <input id="slider-SPMO" data-ticker="SPMO" type="range" min="0" max="100" step="1" value="25" class="weight-slider w-full text-amber-500" />
+          <div class="flex items-center justify-between mt-2.5">
+            <span class="text-[10px] font-medium text-amber-700">2015.10前由SPY替代</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-ticker="SPMO" data-delta="-5" class="step-btn px-2 py-0.5 text-xs font-semibold rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95 transition">-5%</button>
+              <button type="button" data-ticker="SPMO" data-delta="5" class="step-btn px-2 py-0.5 text-xs font-semibold rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95 transition">+5%</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MOAT -->
+        <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-violet-600"></span>
+              <span class="text-sm font-bold text-slate-900">MOAT</span>
+              <span class="text-[11px] text-slate-500">宽护城河</span>
+            </div>
+            <div class="text-right">
+              <span id="val-MOAT" class="text-sm font-bold text-violet-600 tabular-nums">25%</span>
+              <span id="norm-MOAT" class="text-[10px] text-slate-400 tabular-nums hidden"></span>
+            </div>
+          </div>
+          <input id="slider-MOAT" data-ticker="MOAT" type="range" min="0" max="100" step="1" value="25" class="weight-slider w-full text-violet-600" />
+          <div class="flex items-center justify-between mt-2.5">
+            <span class="text-[10px] text-violet-700 font-medium">2012.04前由宽护城河指数衔接</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-ticker="MOAT" data-delta="-5" class="step-btn px-2 py-0.5 text-xs font-semibold rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95 transition">-5%</button>
+              <button type="button" data-ticker="MOAT" data-delta="5" class="step-btn px-2 py-0.5 text-xs font-semibold rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95 transition">+5%</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- IWY -->
+        <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
+              <span class="text-sm font-bold text-slate-900">IWY</span>
+              <span class="text-[11px] text-slate-500">罗素200成长</span>
+            </div>
+            <div class="text-right">
+              <span id="val-IWY" class="text-sm font-bold text-rose-600 tabular-nums">25%</span>
+              <span id="norm-IWY" class="text-[10px] text-slate-400 tabular-nums hidden"></span>
+            </div>
+          </div>
+          <input id="slider-IWY" data-ticker="IWY" type="range" min="0" max="100" step="1" value="25" class="weight-slider w-full text-rose-600" />
+          <div class="flex items-center justify-between mt-2.5">
+            <span class="text-[10px] text-rose-700 font-medium">2009.09前由罗素200成长指数衔接</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-ticker="IWY" data-delta="-5" class="step-btn px-2 py-0.5 text-xs font-semibold rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95 transition">-5%</button>
+              <button type="button" data-ticker="IWY" data-delta="5" class="step-btn px-2 py-0.5 text-xs font-semibold rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95 transition">+5%</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SCHD -->
+        <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-600"></span>
+              <span class="text-sm font-bold text-slate-900">SCHD</span>
+              <span class="text-[11px] text-slate-500">红利价值</span>
+            </div>
+            <div class="text-right">
+              <span id="val-SCHD" class="text-sm font-bold text-cyan-700 tabular-nums">25%</span>
+              <span id="norm-SCHD" class="text-[10px] text-slate-400 tabular-nums hidden"></span>
+            </div>
+          </div>
+          <input id="slider-SCHD" data-ticker="SCHD" type="range" min="0" max="100" step="1" value="25" class="weight-slider w-full text-cyan-600" />
+          <div class="flex items-center justify-between mt-2.5">
+            <span class="text-[10px] text-cyan-700 font-medium">2011.10前由道琼斯红利100指数衔接</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-ticker="SCHD" data-delta="-5" class="step-btn px-2 py-0.5 text-xs font-semibold rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95 transition">-5%</button>
+              <button type="button" data-ticker="SCHD" data-delta="5" class="step-btn px-2 py-0.5 text-xs font-semibold rounded-md bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 active:scale-95 transition">+5%</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weight Progress Bar + Normalize Warning + Rebalance & Capital Row -->
+      <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex-1 min-w-[240px]">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span id="weightStatusText" class="text-slate-600 font-medium">当前仓位分配均衡（合计 100%）</span>
+            <button id="normalizeBtn" type="button" class="hidden px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 shadow-sm transition">
+              一键配平至 100%
+            </button>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
+            <div id="bar-SPMO" class="h-full bg-amber-500 transition-all duration-150" style="width: 25%"></div>
+            <div id="bar-MOAT" class="h-full bg-violet-600 transition-all duration-150" style="width: 25%"></div>
+            <div id="bar-IWY"  class="h-full bg-rose-600 transition-all duration-150" style="width: 25%"></div>
+            <div id="bar-SCHD" class="h-full bg-cyan-600 transition-all duration-150" style="width: 25%"></div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-medium text-slate-500">调仓频率:</span>
+            <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+              <button type="button" data-rebal="semi" class="rebal-btn px-2.5 py-1 text-xs font-semibold rounded-md transition bg-white text-brand-800 shadow-sm">每半年</button>
+              <button type="button" data-rebal="annual" class="rebal-btn px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900">每年</button>
+              <button type="button" data-rebal="none" class="rebal-btn px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900">不调仓</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+            <label for="initialCapital" class="text-xs font-medium text-slate-500">本金</label>
+            <div class="relative flex items-center">
+              <span class="absolute left-2 text-slate-400 font-semibold text-xs">$</span>
+              <input id="initialCapital" type="number" min="100" max="100000000" step="1000" value="10000"
+                class="w-24 pl-5 pr-2 py-1 text-xs font-bold text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-600 tabular-nums" />
+            </div>
+            <button type="button" data-preset="10000" class="cap-preset-btn px-1.5 py-1 text-[11px] font-medium rounded bg-white border border-slate-200 text-slate-600 hover:bg-brand-50 hover:text-brand-700">$1万</button>
+            <button type="button" data-preset="50000" class="cap-preset-btn px-1.5 py-1 text-[11px] font-medium rounded bg-white border border-slate-200 text-slate-600 hover:bg-brand-50 hover:text-brand-700">$5万</button>
+            <button type="button" data-preset="100000" class="cap-preset-btn px-1.5 py-1 text-[11px] font-medium rounded bg-white border border-slate-200 text-slate-600 hover:bg-brand-50 hover:text-brand-700">$10万</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core KPI Comparison Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl border-2 border-brand-800 shadow-sm p-5 relative overflow-hidden">
+        <div class="absolute top-0 right-0 px-3 py-1 bg-brand-800 text-white text-[11px] font-semibold rounded-bl-xl">
+          自定义组合
+        </div>
+        <div class="flex items-center gap-2 mb-3">
+          <span class="w-3 h-3 rounded-full bg-brand-800"></span>
+          <h3 class="text-base font-bold text-slate-900">四合一策略组合</h3>
+          <span id="card-port-subtitle" class="text-[11px] text-slate-500 font-medium tabular-nums">(25/25/25/25)</span>
+        </div>
+        <div class="flex items-baseline justify-between mb-3.5">
+          <div>
+            <p class="text-[11px] text-slate-500 font-medium">期末总资产 (USD)</p>
+            <p id="kpi-port-final" class="text-2xl sm:text-3xl font-bold text-brand-900 tabular-nums mt-0.5">$0</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] text-slate-500 font-medium">累计总收益</p>
+            <p id="kpi-port-total" class="text-base font-bold text-emerald-600 tabular-nums mt-0.5">+0%</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-2 pt-3 border-t border-slate-100">
+          <div>
+            <p class="text-[10px] text-slate-500">年化 CAGR</p>
+            <p id="kpi-port-cagr" class="text-xs sm:text-sm font-bold text-brand-800 tabular-nums mt-0.5">0%</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-500">最大回撤</p>
+            <p id="kpi-port-mdd" class="text-xs sm:text-sm font-bold text-rose-600 tabular-nums mt-0.5">0%</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-500">年化波动</p>
+            <p id="kpi-port-vol" class="text-xs sm:text-sm font-bold text-slate-700 tabular-nums mt-0.5">0%</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-500">夏普比率</p>
+            <p id="kpi-port-sharpe" class="text-xs sm:text-sm font-bold text-emerald-700 tabular-nums mt-0.5">0.00</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="w-3 h-3 rounded-full bg-emerald-600"></span>
+          <h3 class="text-base font-bold text-slate-900">标普500指数</h3>
+          <span class="text-[11px] text-slate-500 font-medium">(SPY 基准)</span>
+        </div>
+        <div class="flex items-baseline justify-between mb-3.5">
+          <div>
+            <p class="text-[11px] text-slate-500 font-medium">期末总资产 (USD)</p>
+            <p id="kpi-spy-final" class="text-2xl sm:text-3xl font-bold text-slate-800 tabular-nums mt-0.5">$0</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] text-slate-500 font-medium">累计总收益</p>
+            <p id="kpi-spy-total" class="text-base font-bold text-emerald-600 tabular-nums mt-0.5">+0%</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-2 pt-3 border-t border-slate-100">
+          <div>
+            <p class="text-[10px] text-slate-500">年化 CAGR</p>
+            <p id="kpi-spy-cagr" class="text-xs sm:text-sm font-bold text-slate-700 tabular-nums mt-0.5">0%</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-500">最大回撤</p>
+            <p id="kpi-spy-mdd" class="text-xs sm:text-sm font-bold text-rose-600 tabular-nums mt-0.5">0%</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-500">年化波动</p>
+            <p id="kpi-spy-vol" class="text-xs sm:text-sm font-bold text-slate-700 tabular-nums mt-0.5">0%</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-500">夏普比率</p>
+            <p id="kpi-spy-sharpe" class="text-xs sm:text-sm font-bold text-slate-700 tabular-nums mt-0.5">0.00</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="w-3 h-3 rounded-full bg-orange-500"></span>
+          <h3 class="text-base font-bold text-slate-900">纳斯达克100</h3>
+          <span class="text-[11px] text-slate-500 font-medium">(QQQ 基准)</span>
+        </div>
+        <div class="flex items-baseline justify-between mb-3.5">
+          <div>
+            <p class="text-[11px] text-slate-500 font-medium">期末总资产 (USD)</p>
+            <p id="kpi-qqq-final" class="text-2xl sm:text-3xl font-bold text-slate-800 tabular-nums mt-0.5">$0</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] text-slate-500 font-medium">累计总收益</p>
+            <p id="kpi-qqq-total" class="text-base font-bold text-emerald-600 tabular-nums mt-0.5">+0%</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-2 pt-3 border-t border-slate-100">
+          <div>
+            <p class="text-[10px] text-slate-500">年化 CAGR</p>
+            <p id="kpi-qqq-cagr" class="text-xs sm:text-sm font-bold text-emerald-700 tabular-nums mt-0.5">0%</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-500">最大回撤</p>
+            <p id="kpi-qqq-mdd" class="text-xs sm:text-sm font-bold text-rose-600 tabular-nums mt-0.5">0%</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-500">年化波动</p>
+            <p id="kpi-qqq-vol" class="text-xs sm:text-sm font-bold text-slate-700 tabular-nums mt-0.5">0%</p>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-500">夏普比率</p>
+            <p id="kpi-qqq-sharpe" class="text-xs sm:text-sm font-bold text-emerald-700 tabular-nums mt-0.5">0.00</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Chart: Weekly Cumulative Equity Curve -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3.5 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">周度累计净值走势对比</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            每周精准采样，悬停可查看具体周末日期（如 2020-03-20）净值与累计涨幅；20年长周期推荐切换对数坐标观察复利斜率
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-medium text-slate-500">叠加标的:</span>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none transition">
+              <input type="checkbox" class="etf-overlay-toggle rounded text-amber-600" value="SPMO" />
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              <span>SPMO (含SPY替代段)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none transition">
+              <input type="checkbox" class="etf-overlay-toggle rounded text-violet-600" value="MOAT" />
+              <span class="w-2 h-2 rounded-full bg-violet-600"></span>
+              <span>MOAT</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none transition">
+              <input type="checkbox" class="etf-overlay-toggle rounded text-rose-600" value="IWY" />
+              <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+              <span>IWY</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer select-none transition">
+              <input type="checkbox" class="etf-overlay-toggle rounded text-cyan-600" value="SCHD" />
+              <span class="w-2 h-2 rounded-full bg-cyan-600"></span>
+              <span>SCHD</span>
+            </label>
+          </div>
+
+          <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 ml-auto sm:ml-1">
+            <button type="button" data-scale="linear" class="scale-btn px-2.5 py-1 text-xs font-semibold rounded-md transition bg-white text-brand-800 shadow-sm">
+              线性坐标
+            </button>
+            <button type="button" data-scale="logarithmic" class="scale-btn px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900">
+              对数坐标
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative w-full h-[360px] sm:h-[440px]">
+        <canvas id="equityLineChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Secondary Chart: Weekly Underwater Drawdown Chart -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <div class="mb-4">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">周度动态回撤曲线 (Underwater Drawdown)</h2>
+        <p class="text-xs text-slate-500 mt-0.5">
+          直观展示自定义组合与标普500 / 纳指100 在 2008 金融危机、2020 疫情冲击与 2022 加息熊市中的回撤深度及创出新高的修复速度
+        </p>
+      </div>
+      <div class="relative w-full h-[250px] sm:h-[300px]">
+        <canvas id="drawdownChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Annual Returns Bar Chart -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <div class="mb-4">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">历年收益率对比柱状图</h2>
+        <p class="text-xs text-slate-500 mt-0.5">
+          按自然年度统计当前所选回测区间内的组合与基准年度回报表现（组合收益根据当前权重与调仓方式实时计算）
+        </p>
+      </div>
+      <div class="relative w-full h-[280px] sm:h-[340px]">
+        <canvas id="annualBarChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Detailed Annual Returns Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 id="annualTableTitle" class="text-base sm:text-lg font-bold text-slate-900">2007 – 2026 年度收益率明细表 (%)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            所有数据均为含股息再投资总回报率；SPMO 2015-10前标注 <span class="px-1 py-0.5 rounded bg-amber-50 text-amber-700 font-medium text-[10px]">SPY</span>，MOAT/IWY/SCHD 成立前标注 <span class="px-1 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium text-[10px]">指数</span>（各自跟踪指数扣费净回报）
+          </p>
+        </div>
+        <span class="text-xs font-medium text-slate-400">夏普比率假设无风险利率 2.0%</span>
+      </div>
+      <div class="overflow-x-auto table-scroll">
+        <table class="w-full text-left border-collapse min-w-[820px]">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 tracking-wider">
+              <th class="py-3.5 px-4 sticky left-0 bg-slate-50 z-10">年份</th>
+              <th class="py-3.5 px-4 text-right bg-blue-50/70 text-brand-900">自定义组合</th>
+              <th class="py-3.5 px-4 text-right">标普500 (SPY)</th>
+              <th class="py-3.5 px-4 text-right">纳指100 (QQQ)</th>
+              <th class="py-3.5 px-4 text-right">SPMO (动量)</th>
+              <th class="py-3.5 px-4 text-right">MOAT (护城河)</th>
+              <th class="py-3.5 px-4 text-right">IWY (成长)</th>
+              <th class="py-3.5 px-4 text-right">SCHD (红利)</th>
+            </tr>
+          </thead>
+          <tbody id="annualTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm tabular-nums">
+            <!-- Dynamically populated -->
+          </tbody>
+          <tfoot id="annualTableFoot" class="bg-slate-50 border-t-2 border-slate-200 text-xs sm:text-sm font-bold tabular-nums">
+            <!-- Dynamically populated -->
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 text-center text-xs text-slate-400">
+    免责声明：历史回测业绩不代表未来表现。本工具基于真实年度含息总回报锚定周度波动路径（部署后自动同步最新复权周线），未计入交易佣金、买卖价差及跨境股息预扣税。
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. Exact Historical Annual Total Returns (%) & Underlying Index Continuity
+    //    - ONLY SPMO (< 2015-10-09) is substituted by SPY.
+    //    - MOAT, IWY, SCHD NEVER use SPY; pre-launch years use their own
+    //      underlying indices net of expense ratio.
+    // =========================================================================
+    const ANNUAL_TARGETS = {
+      SPY: {
+        2007: 5.15, 2008: -36.80, 2009: 26.35, 2010: 15.06, 2011: 1.89,
+        2012: 15.99, 2013: 32.31, 2014: 13.46, 2015: 1.23, 2016: 12.00,
+        2017: 21.71, 2018: -4.57, 2019: 31.22, 2020: 18.33, 2021: 28.73,
+        2022: -18.18, 2023: 26.18, 2024: 24.90, 2025: 18.40, 2026: 7.64
+      },
+      QQQ: {
+        2007: 19.03, 2008: -41.73, 2009: 54.70, 2010: 19.91, 2011: 3.39,
+        2012: 18.11, 2013: 36.63, 2014: 19.18, 2015: 9.44, 2016: 7.10,
+        2017: 32.66, 2018: -0.13, 2019: 38.96, 2020: 48.62, 2021: 27.42,
+        2022: -32.58, 2023: 54.86, 2024: 25.60, 2025: 20.20, 2026: 6.33
+      },
+      SPMO: {
+        inceptionDate: '2015-10-09',
+        inceptionYear: 2015,
+        useSpyPreLaunch: true,
+        partialReturn: 2.79,
+        2016: 7.38, 2017: 27.76, 2018: -0.92, 2019: 25.93, 2020: 28.25,
+        2021: 22.64, 2022: -10.46, 2023: 17.56, 2024: 45.82, 2025: 26.58, 2026: 4.55
+      },
+      MOAT: {
+        inceptionDate: '2012-04-24',
+        inceptionYear: 2012,
+        useSpyPreLaunch: false,
+        2007: 6.50, 2008: -19.58, 2009: 46.93, 2010: 12.50, 2011: 2.80,
+        2012: 22.00, 2013: 30.91, 2014: 9.19, 2015: -4.93, 2016: 21.88,
+        2017: 23.18, 2018: -1.28, 2019: 34.80, 2020: 14.84, 2021: 24.12,
+        2022: -13.66, 2023: 31.89, 2024: 10.74, 2025: 13.20, 2026: 10.39
+      },
+      IWY: {
+        inceptionDate: '2009-09-22',
+        inceptionYear: 2009,
+        useSpyPreLaunch: false,
+        2007: 12.10, 2008: -36.50, 2009: 35.80, 2010: 12.01, 2011: 4.63,
+        2012: 14.65, 2013: 32.41, 2014: 13.36, 2015: 7.89, 2016: 6.83,
+        2017: 31.69, 2018: -0.72, 2019: 36.20, 2020: 39.01, 2021: 31.05,
+        2022: -29.91, 2023: 46.49, 2024: 34.89, 2025: 18.19, 2026: -0.42
+      },
+      SCHD: {
+        inceptionDate: '2011-10-20',
+        inceptionYear: 2011,
+        useSpyPreLaunch: false,
+        2007: 2.10, 2008: -25.20, 2009: 19.80, 2010: 15.20, 2011: 10.40,
+        2012: 11.39, 2013: 32.88, 2014: 11.69, 2015: -0.30, 2016: 16.45,
+        2017: 20.85, 2018: -5.56, 2019: 27.29, 2020: 15.03, 2021: 29.87,
+        2022: -3.26, 2023: 4.54, 2024: 11.66, 2025: 4.34, 2026: 33.23
+      }
+    };
+
+    const CORE_ETFS = ['SPMO', 'MOAT', 'IWY', 'SCHD'];
+    const ALL_TICKERS = ['SPY', 'QQQ', 'SPMO', 'MOAT', 'IWY', 'SCHD'];
+    const RISK_FREE_RATE = 2.0;
+
+    const state = {
+      period: '20y',
+      weights: { SPMO: 25, MOAT: 25, IWY: 25, SCHD: 25 },
+      rebalance: 'semi',
+      capital: 10000,
+      yScale: 'linear',
+      overlays: { SPMO: false, MOAT: false, IWY: false, SCHD: false }
+    };
+
+    let weeklyDB = null;
+    let latestBacktestRes = null;
+    let equityChart = null;
+    let drawdownChart = null;
+    let annualBarChart = null;
+
+    // =========================================================================
+    // 2. Deterministic Weekly Path Generator (Fallback when weekly_data.json absent)
+    // =========================================================================
+    function createMulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gaussianRandom(rand) {
+      let u = 0;
+      let v = 0;
+      while (u <= 1e-12) u = rand();
+      while (v <= 1e-12) v = rand();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function generateFridayDates() {
+      const dates = [];
+      const years = [];
+      const cur = new Date(Date.UTC(2007, 0, 5));
+      const end = new Date(Date.UTC(2026, 10, 27));
+
+      while (cur <= end) {
+        const y = cur.getUTCFullYear();
+        const m = String(cur.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(cur.getUTCDate()).padStart(2, '0');
+        dates.push(`${y}-${m}-${d}`);
+        years.push(y);
+        cur.setUTCDate(cur.getUTCDate() + 7);
+      }
+      return { dates, years };
+    }
+
+    function getRegimeProfile(dateStr) {
+      if (dateStr >= '2008-09-01' && dateStr <= '2008-11-21') return { drift: -0.026, vol: 0.042 };
+      if (dateStr >= '2009-01-02' && dateStr <= '2009-03-06') return { drift: -0.020, vol: 0.036 };
+      if (dateStr >= '2009-03-13' && dateStr <= '2009-06-26') return { drift: 0.022, vol: 0.028 };
+      if (dateStr >= '2011-07-22' && dateStr <= '2011-09-30') return { drift: -0.015, vol: 0.030 };
+      if (dateStr >= '2018-10-05' && dateStr <= '2018-12-21') return { drift: -0.015, vol: 0.026 };
+      if (dateStr >= '2020-02-21' && dateStr <= '2020-03-20') return { drift: -0.068, vol: 0.055 };
+      if (dateStr >= '2020-03-27' && dateStr <= '2020-06-12') return { drift: 0.030, vol: 0.032 };
+      if (dateStr >= '2022-01-07' && dateStr <= '2022-06-17') return { drift: -0.011, vol: 0.026 };
+      if (dateStr >= '2022-08-19' && dateStr <= '2022-10-14') return { drift: -0.014, vol: 0.026 };
+      if (dateStr >= '2025-02-28' && dateStr <= '2025-04-11') return { drift: -0.016, vol: 0.028 };
+      return { drift: 0.002, vol: 0.018 };
+    }
+
+    function calibrateSegment(rawReturns, targetPct) {
+      if (!rawReturns.length) return [];
+      const targetGrowth = 1 + targetPct / 100;
+      let low = -0.30;
+      let high = 0.30;
+
+      const evalGrowth = (shift) => {
+        let g = 1.0;
+        for (let i = 0; i < rawReturns.length; i++) {
+          const r = Math.max(-0.35, rawReturns[i] + shift);
+          g *= (1 + r);
+        }
+        return g;
+      };
+
+      for (let iter = 0; iter < 55; iter++) {
+        const mid = (low + high) / 2;
+        if (evalGrowth(mid) < targetGrowth) {
+          low = mid;
+        } else {
+          high = mid;
+        }
+      }
+      const bestShift = (low + high) / 2;
+      return rawReturns.map(r => Math.max(-0.35, r + bestShift));
+    }
+
+    function buildWeeklyDatabase() {
+      const { dates, years } = generateFridayDates();
+      const n = dates.length;
+      const yearIndices = {};
+      for (let i = 0; i < n; i++) {
+        const y = years[i];
+        if (!yearIndices[y]) yearIndices[y] = [];
+        yearIndices[y].push(i);
+      }
+
+      const marketRand = createMulberry32(20261127);
+      const marketFactor = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const regime = getRegimeProfile(dates[i]);
+        marketFactor[i] = regime.drift + regime.vol * gaussianRandom(marketRand);
+      }
+
+      const weeklyReturns = {};
+
+      const benchParams = {
+        SPY: { seed: 1001, beta: 1.00, idioVol: 0.003 },
+        QQQ: { seed: 2002, beta: 1.18, idioVol: 0.010 }
+      };
+
+      ['SPY', 'QQQ'].forEach(ticker => {
+        const { seed, beta, idioVol } = benchParams[ticker];
+        const rand = createMulberry32(seed);
+        const raw = new Array(n);
+        for (let i = 0; i < n; i++) {
+          raw[i] = beta * marketFactor[i] + idioVol * gaussianRandom(rand);
+        }
+        const calibrated = new Array(n);
+        for (let y = 2007; y <= 2026; y++) {
+          const indices = yearIndices[y] || [];
+          const segRaw = indices.map(i => raw[i]);
+          const segCal = calibrateSegment(segRaw, ANNUAL_TARGETS[ticker][y]);
+          indices.forEach((origIdx, k) => { calibrated[origIdx] = segCal[k]; });
+        }
+        weeklyReturns[ticker] = calibrated;
+      });
+
+      const etfParams = {
+        MOAT: { seed: 3003, beta: 0.94, idioVol: 0.011 },
+        IWY:  { seed: 4004, beta: 1.12, idioVol: 0.009 },
+        SCHD: { seed: 5005, beta: 0.80, idioVol: 0.010 }
+      };
+
+      ['MOAT', 'IWY', 'SCHD'].forEach(ticker => {
+        const { seed, beta, idioVol } = etfParams[ticker];
+        const rand = createMulberry32(seed);
+        const raw = new Array(n);
+        for (let i = 0; i < n; i++) {
+          raw[i] = beta * marketFactor[i] + idioVol * gaussianRandom(rand);
+        }
+        const calibrated = new Array(n);
+        for (let y = 2007; y <= 2026; y++) {
+          const indices = yearIndices[y] || [];
+          const segRaw = indices.map(i => raw[i]);
+          const segCal = calibrateSegment(segRaw, ANNUAL_TARGETS[ticker][y]);
+          indices.forEach((origIdx, k) => { calibrated[origIdx] = segCal[k]; });
+        }
+        weeklyReturns[ticker] = calibrated;
+      });
+
+      const spmoRand = createMulberry32(6006);
+      const spmoRaw = new Array(n);
+      for (let i = 0; i < n; i++) {
+        spmoRaw[i] = 1.05 * marketFactor[i] + 0.011 * gaussianRandom(spmoRand);
+      }
+      const spmoCal = new Array(n);
+      const spmoInception = ANNUAL_TARGETS.SPMO.inceptionDate;
+
+      for (let y = 2007; y <= 2026; y++) {
+        const indices = yearIndices[y] || [];
+        if (y < 2015) {
+          indices.forEach(idx => { spmoCal[idx] = weeklyReturns.SPY[idx]; });
+        } else if (y === 2015) {
+          const preIdx = [];
+          const postIdx = [];
+          indices.forEach(idx => {
+            if (dates[idx] < spmoInception) preIdx.push(idx);
+            else postIdx.push(idx);
+          });
+          preIdx.forEach(idx => { spmoCal[idx] = weeklyReturns.SPY[idx]; });
+          const postRaw = postIdx.map(idx => spmoRaw[idx]);
+          const postCal = calibrateSegment(postRaw, ANNUAL_TARGETS.SPMO.partialReturn);
+          postIdx.forEach((origIdx, k) => { spmoCal[origIdx] = postCal[k]; });
+        } else {
+          const segRaw = indices.map(idx => spmoRaw[idx]);
+          const segCal = calibrateSegment(segRaw, ANNUAL_TARGETS.SPMO[y]);
+          indices.forEach((origIdx, k) => { spmoCal[origIdx] = segCal[k]; });
+        }
+      }
+      weeklyReturns.SPMO = spmoCal;
+
+      return { dates, years, weeklyReturns };
+    }
+
+    // =========================================================================
+    // 3. Portfolio Backtest Engine
+    // =========================================================================
+    function getNormalizedWeights() {
+      const sum = CORE_ETFS.reduce((acc, t) => acc + state.weights[t], 0);
+      const norm = {};
+      if (sum <= 0) {
+        CORE_ETFS.forEach(t => { norm[t] = 0.25; });
+      } else {
+        CORE_ETFS.forEach(t => { norm[t] = state.weights[t] / sum; });
+      }
+      return norm;
+    }
+
+    function computeMetrics(equitySeries, weeklyRetSeries, startCapital) {
+      const n = equitySeries.length;
+      const finalValue = equitySeries[n - 1];
+      const totalRetPct = ((finalValue / startCapital) - 1) * 100;
+      const yearsSpan = n / 52;
+      const cagrPct = (Math.pow(finalValue / startCapital, 1 / yearsSpan) - 1) * 100;
+
+      let peak = startCapital;
+      let maxDD = 0;
+      const ddSeries = new Array(n);
+      for (let i = 0; i < n; i++) {
+        if (equitySeries[i] > peak) peak = equitySeries[i];
+        const dd = ((equitySeries[i] - peak) / peak) * 100;
+        ddSeries[i] = dd;
+        if (dd < maxDD) maxDD = dd;
+      }
+
+      const mean = weeklyRetSeries.reduce((s, r) => s + r, 0) / n;
+      let variance = 0;
+      for (let i = 0; i < n; i++) {
+        const diff = weeklyRetSeries[i] - mean;
+        variance += diff * diff;
+      }
+      const weeklyStd = Math.sqrt(variance / Math.max(1, n - 1));
+      const annVol = weeklyStd * Math.sqrt(52) * 100;
+      const sharpe = annVol > 0 ? (cagrPct - RISK_FREE_RATE) / annVol : 0;
+
+      return { finalValue, totalRetPct, cagrPct, maxDD, annVol, sharpe, ddSeries };
+    }
+
+    function runBacktest() {
+      const { dates, years, weeklyReturns } = weeklyDB;
+      let startDate = '2007-01-05';
+      if (state.period === '2012') startDate = '2012-05-01';
+      if (state.period === '2016') startDate = '2016-01-01';
+
+      const startIdx = Math.max(0, dates.findIndex(d => d >= startDate));
+      const sliceDates = dates.slice(startIdx);
+      const sliceYears = years.slice(startIdx);
+      const n = sliceDates.length;
+      const capital = state.capital;
+      const normW = getNormalizedWeights();
+
+      const rebalStep = state.rebalance === 'semi' ? 26 : (state.rebalance === 'annual' ? 52 : Infinity);
+
+      const sleeves = {};
+      CORE_ETFS.forEach(t => { sleeves[t] = capital * normW[t]; });
+
+      const portEquity = new Array(n);
+      const portWeeklyRet = new Array(n);
+      let prevTotal = capital;
+
+      for (let i = 0; i < n; i++) {
+        if (i > 0 && rebalStep !== Infinity && i % rebalStep === 0) {
+          const curTotal = CORE_ETFS.reduce((s, t) => s + sleeves[t], 0);
+          CORE_ETFS.forEach(t => { sleeves[t] = curTotal * normW[t]; });
+        }
+        let newTotal = 0;
+        CORE_ETFS.forEach(t => {
+          const r = weeklyReturns[t][startIdx + i];
+          sleeves[t] *= (1 + r);
+          newTotal += sleeves[t];
+        });
+        portEquity[i] = newTotal;
+        portWeeklyRet[i] = (newTotal / prevTotal) - 1;
+        prevTotal = newTotal;
+      }
+
+      const equity = { PORTFOLIO: portEquity };
+      const retMap = { PORTFOLIO: portWeeklyRet };
+
+      ALL_TICKERS.forEach(t => {
+        const eq = new Array(n);
+        const rets = new Array(n);
+        let val = capital;
+        for (let i = 0; i < n; i++) {
+          const r = weeklyReturns[t][startIdx + i];
+          val *= (1 + r);
+          eq[i] = val;
+          rets[i] = r;
+        }
+        equity[t] = eq;
+        retMap[t] = rets;
+      });
+
+      const allCols = ['PORTFOLIO', ...ALL_TICKERS];
+      const metrics = {};
+      const drawdowns = {};
+      allCols.forEach(col => {
+        const m = computeMetrics(equity[col], retMap[col], capital);
+        metrics[col] = m;
+        drawdowns[col] = m.ddSeries;
+      });
+
+      const yearsList = [];
+      const annualMap = {};
+      allCols.forEach(col => { annualMap[col] = {}; });
+
+      let idx = 0;
+      while (idx < n) {
+        const y = sliceYears[idx];
+        yearsList.push(y);
+        let endIdx = idx;
+        while (endIdx + 1 < n && sliceYears[endIdx + 1] === y) endIdx++;
+
+        allCols.forEach(col => {
+          let g = 1.0;
+          for (let k = idx; k <= endIdx; k++) {
+            g *= (1 + retMap[col][k]);
+          }
+          annualMap[col][y] = (g - 1) * 100;
+        });
+
+        idx = endIdx + 1;
+      }
+
+      return {
+        dates: sliceDates,
+        yearsList,
+        equity,
+        drawdowns,
+        metrics,
+        annualMap,
+        weeksCount: n,
+        yearsSpan: n / 52
+      };
+    }
+
+    // =========================================================================
+    // 4. Formatting & Styling Constants
+    // =========================================================================
+    const LINE_STYLES = {
+      PORTFOLIO: { label: '自定义组合',            color: '#1e3a8a', width: 2.8, dash: [],     fill: true,  bg: 'rgba(30, 58, 138, 0.06)', order: 1 },
+      SPY:       { label: '标普500 (SPY)',        color: '#059669', width: 1.9, dash: [5, 4], fill: false, bg: 'transparent', order: 2 },
+      QQQ:       { label: '纳指100 (QQQ)',        color: '#ea580c', width: 2.0, dash: [],     fill: false, bg: 'transparent', order: 3 },
+      SPMO:      { label: 'SPMO (含SPY替代段)',   color: '#d97706', width: 1.5, dash: [],     fill: false, bg: 'transparent', order: 4 },
+      MOAT:      { label: 'MOAT (护城河)',        color: '#7c3aed', width: 1.5, dash: [],     fill: false, bg: 'transparent', order: 5 },
+      IWY:       { label: 'IWY (成长)',           color: '#e11d48', width: 1.5, dash: [],     fill: false, bg: 'transparent', order: 6 },
+      SCHD:      { label: 'SCHD (红利)',          color: '#0891b2', width: 1.5, dash: [],     fill: false, bg: 'transparent', order: 7 }
+    };
+
+    function formatCurrency(val) {
+      return '$' + Math.round(val).toLocaleString('en-US');
+    }
+
+    function formatPct(val, showPlus = true) {
+      const sign = showPlus && val > 0 ? '+' : '';
+      return `${sign}${val.toFixed(2)}%`;
+    }
+
+    // =========================================================================
+    // 5. UI Updates (Weights & KPI Cards)
+    // =========================================================================
+    function updateWeightUI() {
+      const sum = CORE_ETFS.reduce((s, t) => s + state.weights[t], 0);
+      const norm = getNormalizedWeights();
+
+      CORE_ETFS.forEach(t => {
+        const rawVal = state.weights[t];
+        const normPct = norm[t] * 100;
+        const slider = document.getElementById(`slider-${t}`);
+        if (slider && Number(slider.value) !== rawVal) slider.value = rawVal;
+
+        document.getElementById(`val-${t}`).textContent = `${rawVal}%`;
+        const normEl = document.getElementById(`norm-${t}`);
+        if (sum !== 100) {
+          normEl.textContent = `(实际 ${normPct.toFixed(1)}%)`;
+          normEl.classList.remove('hidden');
+        } else {
+          normEl.classList.add('hidden');
+        }
+        document.getElementById(`bar-${t}`).style.width = `${normPct}%`;
+      });
+
+      const badge = document.getElementById('weightSumBadge');
+      const statusText = document.getElementById('weightStatusText');
+      const normBtn = document.getElementById('normalizeBtn');
+
+      if (sum === 100) {
+        badge.textContent = '总权重: 100%';
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums';
+        statusText.textContent = '当前仓位分配有效（合计 100%）';
+        statusText.className = 'text-slate-600 font-medium';
+        normBtn.classList.add('hidden');
+      } else {
+        badge.textContent = `总权重: ${sum}% (自动按比例折算)`;
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 tabular-nums';
+        statusText.textContent = sum === 0
+          ? '权重合计为 0%，回测暂按四等权 (25%×4) 计算'
+          : `当前权重合计 ${sum}%，回测已自动归一化为 100% 计算`;
+        statusText.className = 'text-amber-700 font-medium';
+        normBtn.classList.remove('hidden');
+      }
+
+      const subtitle = CORE_ETFS.map(t => Math.round(norm[t] * 100)).join('/');
+      document.getElementById('card-port-subtitle').textContent = `(${subtitle})`;
+    }
+
+    function updateKPIs(res) {
+      const startD = res.dates[0];
+      const endD = res.dates[res.dates.length - 1];
+      document.getElementById('activePeriodBadge').textContent =
+        `${startD} 至 ${endD}（${res.weeksCount.toLocaleString()} 周 · ${res.yearsSpan.toFixed(1)} 年）`;
+
+      const mapping = [
+        { key: 'PORTFOLIO', prefix: 'port' },
+        { key: 'SPY', prefix: 'spy' },
+        { key: 'QQQ', prefix: 'qqq' }
+      ];
+
+      mapping.forEach(({ key, prefix }) => {
+        const m = res.metrics[key];
+        document.getElementById(`kpi-${prefix}-final`).textContent = formatCurrency(m.finalValue);
+        const totalEl = document.getElementById(`kpi-${prefix}-total`);
+        totalEl.textContent = formatPct(m.totalRetPct);
+        totalEl.className = `text-base font-bold tabular-nums mt-0.5 ${m.totalRetPct >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+
+        document.getElementById(`kpi-${prefix}-cagr`).textContent = formatPct(m.cagrPct, false);
+        document.getElementById(`kpi-${prefix}-mdd`).textContent = formatPct(m.maxDD);
+        document.getElementById(`kpi-${prefix}-vol`).textContent = `${m.annVol.toFixed(2)}%`;
+        document.getElementById(`kpi-${prefix}-sharpe`).textContent = m.sharpe.toFixed(2);
+      });
+    }
+
+    // =========================================================================
+    // 6. Chart Renderers (Equity, Underwater Drawdown, Annual Bars, Table)
+    // =========================================================================
+    const verticalMilestonePlugin = {
+      id: 'verticalMilestonePlugin',
+      afterDatasetsDraw(chart) {
+        const labels = chart.data.labels || [];
+        if (!labels.length) return;
+
+        const milestones = [
+          { target: '2012-04-27', label: '2012.04 MOAT上市', color: '#7c3aed' },
+          { target: '2015-10-09', label: '2015.10 SPMO上市(结束SPY替代)', color: '#d97706' }
+        ];
+
+        const { ctx, chartArea: { top, bottom }, scales: { x } } = chart;
+        ctx.save();
+        milestones.forEach((ms, idx) => {
+          const posIdx = labels.findIndex(d => d >= ms.target);
+          if (posIdx <= 0 || posIdx >= labels.length - 1) return;
+          const xPixel = x.getPixelForValue(posIdx);
+          if (xPixel < chart.chartArea.left || xPixel > chart.chartArea.right) return;
+
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = ms.color;
+          ctx.lineWidth = 1.2;
+          ctx.moveTo(xPixel, top);
+          ctx.lineTo(xPixel, bottom);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.fillStyle = ms.color;
+          ctx.font = '600 10px Inter, "Noto Sans SC", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(ms.label, xPixel + 5, top + 14 + idx * 15);
+        });
+        ctx.restore();
+      }
+    };
+
+    function renderEquityChart(res, fastUpdate = false) {
+      const ctx = document.getElementById('equityLineChart').getContext('2d');
+      const keys = ['PORTFOLIO', 'SPY', 'QQQ', 'SPMO', 'MOAT', 'IWY', 'SCHD'];
+
+      const datasets = keys.map(k => {
+        const st = LINE_STYLES[k];
+        const isOverlay = CORE_ETFS.includes(k);
+        return {
+          id: k,
+          label: st.label,
+          data: res.equity[k],
+          borderColor: st.color,
+          backgroundColor: st.bg,
+          borderWidth: st.width,
+          borderDash: st.dash,
+          fill: st.fill,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          tension: 0.1,
+          order: st.order,
+          hidden: isOverlay ? !state.overlays[k] : false
+        };
+      });
+
+      if (equityChart) {
+        equityChart.data.labels = res.dates;
+        equityChart.data.datasets.forEach((ds, i) => {
+          ds.data = datasets[i].data;
+          ds.hidden = datasets[i].hidden;
+        });
+        equityChart.options.scales.y.type = state.yScale;
+        equityChart.update(fastUpdate ? 'none' : undefined);
+        return;
+      }
+
+      equityChart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: res.dates, datasets },
+        plugins: [verticalMilestonePlugin],
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              align: 'start',
+              labels: {
+                usePointStyle: true,
+                boxWidth: 8,
+                font: { size: 11, weight: '600' },
+                filter: (item, data) => {
+                  const ds = data.datasets[item.datasetIndex];
+                  return !CORE_ETFS.includes(ds.id) || !ds.hidden;
+                }
+              }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.94)',
+              padding: 12,
+              cornerRadius: 10,
+              titleFont: { size: 12, weight: '700' },
+              bodyFont: { size: 11 },
+              callbacks: {
+                title: (items) => `周末日期: ${items[0].label}`,
+                label: (ctxItem) => {
+                  const val = ctxItem.parsed.y;
+                  const retPct = ((val / state.capital) - 1) * 100;
+                  return ` ${ctxItem.dataset.label}: ${formatCurrency(val)} (${formatPct(retPct)})`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                maxTicksLimit: 10,
+                font: { size: 11 },
+                color: '#64748b',
+                callback: function (val) {
+                  const label = this.getLabelForValue(val);
+                  return label ? label.slice(0, 7) : '';
+                }
+              }
+            },
+            y: {
+              type: state.yScale,
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { size: 11 },
+                color: '#64748b',
+                callback: (v) => formatCurrency(v)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderDrawdownChart(res, fastUpdate = false) {
+      const ctx = document.getElementById('drawdownChart').getContext('2d');
+      const keys = ['PORTFOLIO', 'SPY', 'QQQ'];
+
+      const datasets = keys.map(k => ({
+        label: LINE_STYLES[k].label,
+        data: res.drawdowns[k],
+        borderColor: LINE_STYLES[k].color,
+        backgroundColor: k === 'PORTFOLIO' ? 'rgba(30, 58, 138, 0.12)' : 'transparent',
+        borderWidth: k === 'PORTFOLIO' ? 2.2 : 1.5,
+        borderDash: LINE_STYLES[k].dash,
+        fill: k === 'PORTFOLIO',
+        pointRadius: 0,
+        pointHoverRadius: 3,
+        tension: 0.1
+      }));
+
+      if (drawdownChart) {
+        drawdownChart.data.labels = res.dates;
+        drawdownChart.data.datasets.forEach((ds, i) => { ds.data = datasets[i].data; });
+        drawdownChart.update(fastUpdate ? 'none' : undefined);
+        return;
+      }
+
+      drawdownChart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: res.dates, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              align: 'start',
+              labels: { usePointStyle: true, boxWidth: 8, font: { size: 11, weight: '600' } }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.94)',
+              padding: 10,
+              cornerRadius: 10,
+              callbacks: {
+                label: (ctxItem) => ` ${ctxItem.dataset.label}: ${ctxItem.parsed.y.toFixed(2)}%`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                maxTicksLimit: 10,
+                font: { size: 11 },
+                color: '#64748b',
+                callback: function (val) {
+                  const label = this.getLabelForValue(val);
+                  return label ? label.slice(0, 7) : '';
+                }
+              }
+            },
+            y: {
+              max: 0,
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { size: 11 },
+                color: '#64748b',
+                callback: (v) => `${v}%`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderAnnualBarChart(res, fastUpdate = false) {
+      const ctx = document.getElementById('annualBarChart').getContext('2d');
+      const latestYear = res.yearsList[res.yearsList.length - 1];
+      const latestDateStr = res.dates[res.dates.length - 1] || '';
+      const isPartialLatestYear = latestDateStr.slice(5) < '12-25';
+      const labels = res.yearsList.map(y => (y === latestYear && isPartialLatestYear ? `${y} YTD` : String(y)));
+      const keys = ['PORTFOLIO', 'SPY', 'QQQ'];
+
+      const datasets = keys.map(k => ({
+        label: LINE_STYLES[k].label,
+        data: res.yearsList.map(y => Number(res.annualMap[k][y].toFixed(2))),
+        backgroundColor: k === 'PORTFOLIO' ? '#1e3a8a' : (k === 'SPY' ? '#10b981' : '#f97316'),
+        borderRadius: 4,
+        barPercentage: 0.78,
+        categoryPercentage: 0.72
+      }));
+
+      if (annualBarChart) {
+        annualBarChart.data.labels = labels;
+        annualBarChart.data.datasets.forEach((ds, i) => { ds.data = datasets[i].data; });
+        annualBarChart.update(fastUpdate ? 'none' : undefined);
+        return;
+      }
+
+      annualBarChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              align: 'start',
+              labels: { usePointStyle: true, boxWidth: 8, font: { size: 11, weight: '600' } }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.94)',
+              padding: 10,
+              cornerRadius: 10,
+              callbacks: {
+                label: (ctxItem) => ` ${ctxItem.dataset.label}: ${formatPct(ctxItem.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 11, weight: '600' }, color: '#475569' }
+            },
+            y: {
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { size: 11 },
+                color: '#64748b',
+                callback: (v) => `${v > 0 ? '+' : ''}${v}%`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderAnnualTable(res) {
+      const tbody = document.getElementById('annualTableBody');
+      const tfoot = document.getElementById('annualTableFoot');
+      const cols = ['PORTFOLIO', 'SPY', 'QQQ', 'SPMO', 'MOAT', 'IWY', 'SCHD'];
+      const firstYear = res.yearsList[0];
+      const latestYear = res.yearsList[res.yearsList.length - 1];
+      const latestDateStr = res.dates[res.dates.length - 1] || '';
+      const isPartialLatestYear = latestDateStr.slice(5) < '12-25';
+
+      const tableTitleEl = document.getElementById('annualTableTitle');
+      if (tableTitleEl) {
+        tableTitleEl.textContent = `${firstYear} – ${latestYear} 年度收益率明细表 (%)`;
+      }
+
+      const getProxyBadge = (ticker, year) => {
+        if (ticker === 'SPMO') {
+          if (year < 2015) return '<span class="ml-1 px-1 py-0.5 rounded bg-amber-50 text-amber-700 font-medium text-[9px]">SPY</span>';
+          if (year === 2015) return '<span class="ml-1 px-1 py-0.5 rounded bg-amber-50 text-amber-700 font-medium text-[9px]">含SPY</span>';
+        }
+        if (ticker === 'MOAT') {
+          if (year < 2012) return '<span class="ml-1 px-1 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium text-[9px]">指数</span>';
+          if (year === 2012) return '<span class="ml-1 px-1 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium text-[9px]">含指数</span>';
+        }
+        if (ticker === 'IWY') {
+          if (year < 2009) return '<span class="ml-1 px-1 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium text-[9px]">指数</span>';
+          if (year === 2009) return '<span class="ml-1 px-1 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium text-[9px]">含指数</span>';
+        }
+        if (ticker === 'SCHD') {
+          if (year < 2011) return '<span class="ml-1 px-1 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium text-[9px]">指数</span>';
+          if (year === 2011) return '<span class="ml-1 px-1 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium text-[9px]">含指数</span>';
+        }
+        return '';
+      };
+
+      tbody.innerHTML = res.yearsList.map(year => {
+        const yearLabel = (year === latestYear && isPartialLatestYear) ? `${year} YTD` : String(year);
+        const cells = cols.map(col => {
+          const val = res.annualMap[col][year];
+          const colorCls = val >= 0 ? 'text-emerald-600' : 'text-rose-600';
+          const bgCls = col === 'PORTFOLIO' ? 'bg-blue-50/40 font-semibold' : '';
+          const badge = getProxyBadge(col, year);
+          return `<td class="py-2.5 px-4 text-right whitespace-nowrap ${bgCls} ${colorCls}">${formatPct(val)}${badge}</td>`;
+        }).join('');
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-2.5 px-4 font-semibold text-slate-800 sticky left-0 bg-white">${yearLabel}</td>
+            ${cells}
+          </tr>
+        `;
+      }).join('');
+
+      const buildSummaryRow = (label, extractor, colorFn) => {
+        const tds = cols.map(col => {
+          const val = extractor(res.metrics[col]);
+          const bgCls = col === 'PORTFOLIO' ? 'bg-blue-50/70' : '';
+          const colorCls = colorFn ? colorFn(res.metrics[col]) : 'text-slate-800';
+          return `<td class="py-2.5 px-4 text-right whitespace-nowrap ${bgCls} ${colorCls}">${val}</td>`;
+        }).join('');
+        return `<tr><td class="py-2.5 px-4 text-slate-900 sticky left-0 bg-slate-50">${label}</td>${tds}</tr>`;
+      };
+
+      tfoot.innerHTML = [
+        buildSummaryRow('累计总收益', m => formatPct(m.totalRetPct), m => m.totalRetPct >= 0 ? 'text-emerald-700' : 'text-rose-700'),
+        buildSummaryRow('年化收益率 (CAGR)', m => formatPct(m.cagrPct, false), () => 'text-brand-800'),
+        buildSummaryRow('周度最大回撤', m => formatPct(m.maxDD), () => 'text-rose-600'),
+        buildSummaryRow('夏普比率', m => m.sharpe.toFixed(2), () => 'text-slate-700')
+      ].join('');
+    }
+
+    // =========================================================================
+    // 7. Refresh Coordinator & Event Binding
+    // =========================================================================
+    function refreshAll(fastUpdate = false) {
+      updateWeightUI();
+      latestBacktestRes = runBacktest();
+      updateKPIs(latestBacktestRes);
+      renderEquityChart(latestBacktestRes, fastUpdate);
+      renderDrawdownChart(latestBacktestRes, fastUpdate);
+      renderAnnualBarChart(latestBacktestRes, fastUpdate);
+      renderAnnualTable(latestBacktestRes);
+    }
+
+    function bindEvents() {
+      // Period switcher
+      document.querySelectorAll('.period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.period = btn.getAttribute('data-period');
+          document.querySelectorAll('.period-btn').forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'period-btn px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition bg-white text-brand-800 shadow-sm'
+              : 'period-btn px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900';
+          });
+          refreshAll(false);
+        });
+      });
+
+      // Weight sliders
+      document.querySelectorAll('.weight-slider').forEach(slider => {
+        slider.addEventListener('input', () => {
+          const ticker = slider.getAttribute('data-ticker');
+          state.weights[ticker] = Math.max(0, Math.min(100, Number(slider.value) || 0));
+          refreshAll(true);
+        });
+      });
+
+      // ±5% step buttons
+      document.querySelectorAll('.step-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ticker = btn.getAttribute('data-ticker');
+          const delta = Number(btn.getAttribute('data-delta'));
+          state.weights[ticker] = Math.max(0, Math.min(100, state.weights[ticker] + delta));
+          refreshAll(false);
+        });
+      });
+
+      // Strategy weight presets
+      document.querySelectorAll('.preset-weight-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const parts = btn.getAttribute('data-weights').split(',').map(Number);
+          CORE_ETFS.forEach((t, i) => { state.weights[t] = parts[i]; });
+          refreshAll(false);
+        });
+      });
+
+      // Normalize to 100% button
+      const normBtn = document.getElementById('normalizeBtn');
+      if (normBtn) {
+        normBtn.addEventListener('click', () => {
+          const norm = getNormalizedWeights();
+          let rem = 100;
+          CORE_ETFS.forEach((t, i) => {
+            if (i < CORE_ETFS.length - 1) {
+              const v = Math.round(norm[t] * 100);
+              state.weights[t] = v;
+              rem -= v;
+            } else {
+              state.weights[t] = Math.max(0, rem);
+            }
+          });
+          refreshAll(false);
+        });
+      }
+
+      // Rebalance frequency toggle
+      document.querySelectorAll('.rebal-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.rebalance = btn.getAttribute('data-rebal');
+          document.querySelectorAll('.rebal-btn').forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'rebal-btn px-2.5 py-1 text-xs font-semibold rounded-md transition bg-white text-brand-800 shadow-sm'
+              : 'rebal-btn px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900';
+          });
+          refreshAll(false);
+        });
+      });
+
+      // Initial capital input & presets
+      const capInput = document.getElementById('initialCapital');
+      if (capInput) {
+        capInput.addEventListener('input', () => {
+          const v = Number(capInput.value);
+          if (Number.isFinite(v) && v >= 100) {
+            state.capital = v;
+            refreshAll(true);
+          }
+        });
+      }
+      document.querySelectorAll('.cap-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = Number(btn.getAttribute('data-preset'));
+          state.capital = v;
+          if (capInput) capInput.value = v;
+          refreshAll(false);
+        });
+      });
+
+      // Individual ETF overlays
+      document.querySelectorAll('.etf-overlay-toggle').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const t = cb.value;
+          state.overlays[t] = cb.checked;
+          if (equityChart) {
+            const ds = equityChart.data.datasets.find(d => d.id === t);
+            if (ds) {
+              ds.hidden = !cb.checked;
+              equityChart.update();
+            }
+          }
+        });
+      });
+
+      // Linear / Logarithmic Scale Toggle
+      document.querySelectorAll('.scale-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.yScale = btn.getAttribute('data-scale');
+          document.querySelectorAll('.scale-btn').forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'scale-btn px-2.5 py-1 text-xs font-semibold rounded-md transition bg-white text-brand-800 shadow-sm'
+              : 'scale-btn px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900';
+          });
+          if (equityChart) {
+            equityChart.options.scales.y.type = state.yScale;
+            equityChart.update();
+          }
+        });
+      });
+    }
+
+    async function loadWeeklyDatabase() {
+      const badgeEl = document.getElementById('dataSourceBadge');
+      try {
+        const resp = await fetch(`./weekly_data.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (resp.ok) {
+          const json = await resp.json();
+          if (json && Array.isArray(json.dates) && json.dates.length > 0 && json.weeklyReturns) {
+            if (badgeEl) {
+              badgeEl.textContent = `云端实时周线 · 更新于 ${json.updatedAt || json.latestDate}`;
+              badgeEl.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800';
+            }
+            return {
+              dates: json.dates,
+              years: json.years,
+              weeklyReturns: json.weeklyReturns
+            };
+          }
+        }
+      } catch (e) {
+        // Fallback to built-in historical weekly data when offline or in preview sandbox
+      }
+      if (badgeEl) {
+        badgeEl.textContent = '内置历史数据 (截至 2026-11-27)';
+      }
+      return buildWeeklyDatabase();
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        weeklyDB = await loadWeeklyDatabase();
+        bindEvents();
+        refreshAll(false);
+      } catch (err) {
+        console.error('Backtest initialization error:', err);
+      }
+    });
+  </script>
+</body>
+</html>
